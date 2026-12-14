@@ -1,0 +1,138 @@
+# Nome do projeto Docker Compose.
+# Utilizado como prefixo para os recursos gerenciados pelo projeto.
+name: postgres18-test
+
+# Define os serviços que serão executados.
+services:
+
+  # Nome do serviço PostgreSQL.
+  postgres:
+
+    # Configura a construção da nossa imagem personalizada.
+    build:
+
+      # Diretório utilizado como contexto da construção.
+      context: .
+
+      # Arquivo Dockerfile que desenvolvemos anteriormente.
+      dockerfile: Dockerfile
+
+    # Nome e tag atribuídos à imagem construída.
+    image: postgres-custom:18.7-trixie
+
+    # Reinicia automaticamente o container em caso de falha
+    # ou reinicialização do Docker, exceto se parado manualmente.
+    restart: unless-stopped
+
+    # Variáveis de ambiente do container.
+    environment:
+
+      # Fuso horário do sistema operacional do container.
+      TZ: America/Sao_Paulo
+
+      # Nome da role administrativa inicial do PostgreSQL.
+      POSTGRES_USER: postgres
+
+      # Nome do banco de dados criado inicialmente.
+      POSTGRES_DB: postgres
+
+      # ENV
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Senha não definida}
+
+      # Argumentos utilizados na inicialização do cluster.
+      # O operador >- transforma as linhas em uma única string.
+      POSTGRES_INITDB_ARGS: >-
+        --encoding=UTF8
+        --locale=pt_BR.UTF-8
+        --locale-provider=libc
+
+    # Publicação das portas do container.
+    ports:
+
+      # IP do host : porta do host : porta do container.
+      # Disponibiliza o PostgreSQL apenas localmente no Ubuntu.
+      - "127.0.0.1:5433:5432"
+
+    # Configuração dos volumes e arquivos montados.
+    volumes:
+
+      # Volume persistente contendo os dados do PostgreSQL.
+      # Utiliza o diretório padrão das imagens da versão 18.
+      - postgres_data:/var/lib/postgresql
+
+      # Monta nosso arquivo de configuração dentro do container.
+      # O sufixo :ro determina que o arquivo é somente leitura.
+      - ./config/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+
+    # Sobrescreve o CMD padrão da imagem,
+    # preservando o entrypoint oficial.
+    command:
+
+      # Executa o servidor PostgreSQL.
+      - postgres
+
+      # Indica que será informado um parâmetro de configuração.
+      - -c
+
+      # Determina qual arquivo de configuração será utilizado.
+      - config_file=/etc/postgresql/postgresql.conf
+
+    # Capacidade máxima do filesystem de memória compartilhada
+    # /dev/shm, utilizado por determinadas operações do PostgreSQL.
+    shm_size: 512mb
+
+    # Tempo máximo para o PostgreSQL encerrar suas operações
+    # antes que o Docker force a finalização do processo.
+    stop_grace_period: 120s
+
+    # Configurações adicionais de segurança.
+    security_opt:
+
+      # Impede que processos adquiram novos privilégios
+      # por meio da execução de outros programas.
+      - no-new-privileges:true
+
+    # Verificação periódica da disponibilidade do PostgreSQL.
+    healthcheck:
+
+      # Comando executado para verificar a saúde do serviço.
+      test:
+
+        # Executa o comando utilizando o shell do container.
+        - CMD-SHELL
+
+        # Verifica se o PostgreSQL está aceitando conexões TCP.
+        - pg_isready -h 127.0.0.1 -U postgres -d postgres
+
+      # Intervalo entre as verificações.
+      interval: 10s
+
+      # Tempo máximo permitido para cada verificação.
+      timeout: 5s
+
+      # Quantidade de falhas consecutivas antes de considerar
+      # o container como unhealthy.
+      retries: 5
+
+      # Período inicial de tolerância a falhas durante o startup.
+      start_period: 60s
+
+    # Configuração do gerenciamento de logs do Docker.
+    logging:
+
+      # Utiliza o driver local, com rotação e compressão
+      # automática dos logs.
+      driver: local
+
+# Declaração dos volumes utilizados pelo projeto.
+volumes:
+
+  # Identificador interno do volume no Docker Compose.
+  postgres_data:
+
+    # Determina que o volume é gerenciado externamente.
+    # O Docker Compose não cria nem remove esse volume.
+    external: true
+
+    # Nome real do volume existente no Docker.
+    name: ${POSTGRES_VOLUME_NAME:?Nome do volume não definido}

@@ -1,0 +1,8 @@
+
+.env
+
+secrets/
+
+backups/
+
+*.log
